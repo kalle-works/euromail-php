@@ -4,6 +4,7 @@ namespace EuroMail\Tests;
 
 use EuroMail\Client;
 use EuroMail\Exceptions\ConflictException;
+use EuroMail\Exceptions\ServerException;
 use EuroMail\Http\Response;
 use PHPUnit\Framework\TestCase;
 
@@ -87,6 +88,63 @@ final class AgentMailboxesTest extends TestCase
         $this->assertArrayNotHasKey('idempotency_key', $body);
     }
 
+    /**
+     * @return iterable<string, array{string|null}>
+     */
+    public function blankKeyProvider(): iterable
+    {
+        yield 'null' => [null];
+        yield 'empty string' => [''];
+        yield 'whitespace only' => ['   '];
+    }
+
+    /**
+     * @dataProvider blankKeyProvider
+     */
+    public function testBlankKeyCountsAsNoKey(?string $key): void
+    {
+        [$client, $transport] = $this->clientAnswering(new Response(201, [], (string) json_encode(['data' => self::OUTBOUND])));
+
+        $client->agentMailboxes->replyToMessage('mbx_1', 'msg_1', ['text_body' => 'Thanks', 'idempotency_key' => $key]);
+
+        $request = $transport->getLastRequest();
+        $this->assertNotNull($request);
+        $body = json_decode((string) $request->body, true);
+        $this->assertIsArray($body);
+        $this->assertArrayNotHasKey('idempotency_key', $body);
+    }
+
+    public function testSendWithoutKeyIsNotRetried(): void
+    {
+        $transport = $this->transportFailingOnceThenSucceeding();
+        $client = new Client('sk_test', ['transport' => $transport, 'max_retries' => 3, 'max_retry_delay' => 0]);
+
+        try {
+            $client->agentMailboxes->replyToMessage('mbx_1', 'msg_1', ['text_body' => 'Thanks']);
+            $this->fail('the first failure must reach the caller');
+        } catch (ServerException $e) {
+            $this->assertSame(503, $e->getStatusCode());
+        }
+
+        $this->assertSame(1, $transport->getRequestCount(), 'a send without a key could be delivered twice by a retry');
+    }
+
+    public function testSendWithKeyIsRetriedWithTheSameKey(): void
+    {
+        $transport = $this->transportFailingOnceThenSucceeding();
+        $client = new Client('sk_test', ['transport' => $transport, 'max_retries' => 3, 'max_retry_delay' => 0]);
+
+        $sent = $client->agentMailboxes->replyToMessage('mbx_1', 'msg_1', ['text_body' => 'Thanks', 'idempotency_key' => 'reply-42']);
+
+        $this->assertSame(self::OUTBOUND['id'], $sent->id);
+        $requests = $transport->getRequests();
+        $this->assertCount(2, $requests);
+        foreach ($requests as $request) {
+            $body = json_decode((string) $request->body, true);
+            $this->assertSame('reply-42', $body['idempotency_key'] ?? null);
+        }
+    }
+
     public function testNewMessageSendsEveryFieldAsGiven(): void
     {
         [$client, $transport] = $this->clientAnswering(new Response(201, [], (string) json_encode(['data' => self::OUTBOUND])));
@@ -143,6 +201,15 @@ final class AgentMailboxesTest extends TestCase
         }
 
         $this->assertSame(1, $transport->getRequestCount(), 'a 409 is final, never retried');
+    }
+
+    private function transportFailingOnceThenSucceeding(): MockTransport
+    {
+        $transport = new MockTransport();
+        $transport->queueResponse(new Response(503, [], (string) json_encode(['error' => ['message' => 'Service Unavailable']])));
+        $transport->queueResponse(new Response(201, [], (string) json_encode(['data' => self::OUTBOUND])));
+
+        return $transport;
     }
 
     /**
