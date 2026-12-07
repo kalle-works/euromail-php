@@ -5,8 +5,10 @@ Official PHP SDK for the [euromail.dev](https://euromail.dev) transactional emai
 Requires PHP 7.4 or newer. Zero runtime dependencies beyond `ext-json`.
 Covers emails, templates, domains, webhooks, suppressions, contact lists,
 newsletters, signup forms, inbound mail and routes, sub-accounts, API keys,
-analytics, audit logs, operations, dead letters and the account itself.
-Not yet wrapped: agent mailboxes, GDPR export/erase, billing and insights.
+analytics, audit logs, operations, dead letters, the account itself and
+sending from agent mailboxes. Not yet wrapped: reading and managing agent
+mailboxes (list, lease, ack, threads), GDPR export/erase, billing and
+insights.
 
 ## Install
 
@@ -71,12 +73,40 @@ request is retried (per `max_retries` above), every attempt reuses that same
 key, so retrying a timed-out send can't result in a duplicate email. Pass your
 own `idempotency_key` in the params to override it.
 
+### Agent mailbox sends
+
+`agentMailboxes` sends mail from an agent mailbox. `replyToMessage()` answers
+a received message, `replyToThread()` answers in one of the mailbox's threads,
+and `sendMessage()` starts a new message (pass `thread_id` to continue a
+conversation). Each returns an `OutboundMessage` with `id`, `status`,
+`messageId`, `to`, `cc`, `subject`, `threadId`, `mailboxMessageId` and
+`recorded`.
+
+Unlike `emails->send()`, these sends carry no idempotency key unless you pass
+one. Derive the key from what the reply answers, so a retry cannot send it
+twice:
+
+```php
+$reply = $client->agentMailboxes->replyToMessage($mailboxId, $messageId, [
+    'text_body' => 'Thanks, your refund is on its way.',
+    'idempotency_key' => 'refund-reply-' . $messageId,
+]);
+```
+
+Repeating the same reply with the same key within 7 days sends nothing, uses
+no quota, and returns the first send with the same `id` and `threadId`.
+Reusing the key with a different body, or on another of the three sends,
+raises `ConflictException` (409) and sends nothing. Keys are scoped to the
+mailbox and can be up to 255 bytes. A send without a key is never retried
+automatically, because a retry after a timeout could deliver it twice.
+
 ## Resources
 
 Every resource hangs off the client as a property. Methods return plain
 arrays shaped like the API's JSON (`emails` returns `SentEmail` /
-`EmailDetails` objects), so new fields the API adds are available without an
-SDK update. Path segments are URL-encoded for you.
+`EmailDetails` objects, `agentMailboxes` returns `OutboundMessage`), so new
+fields the API adds are available without an SDK update. Path segments are
+URL-encoded for you.
 
 | Property | Methods |
 | --- | --- |
@@ -97,6 +127,7 @@ SDK update. Path segments are URL-encoded for you.
 | `operations` | `all`, `iterate`, `get` |
 | `deadLetters` | `all`, `retry`, `delete` |
 | `account` | `get`, `export`, `delete` |
+| `agentMailboxes` | `replyToMessage`, `replyToThread`, `sendMessage` |
 
 ```php
 $domain = $client->domains->create('yourdomain.com');
