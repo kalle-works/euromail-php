@@ -10,6 +10,7 @@ use EuroMail\Http\Response;
 use EuroMail\Http\StreamTransport;
 use EuroMail\Http\TransportInterface;
 use EuroMail\Resources\Account;
+use EuroMail\Resources\AgentMailboxes;
 use EuroMail\Resources\Analytics;
 use EuroMail\Resources\ApiKeys;
 use EuroMail\Resources\AuditLogs;
@@ -56,6 +57,7 @@ final class Client
     public AuditLogs $auditLogs;
     public Operations $operations;
     public DeadLetters $deadLetters;
+    public AgentMailboxes $agentMailboxes;
 
     /**
      * @param string|null $apiKey falls back to the `EUROMAIL_API_KEY` environment variable when null
@@ -105,6 +107,7 @@ final class Client
         $this->auditLogs = new AuditLogs($this);
         $this->operations = new Operations($this);
         $this->deadLetters = new DeadLetters($this);
+        $this->agentMailboxes = new AgentMailboxes($this);
     }
 
     /**
