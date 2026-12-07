@@ -1,3 +1,9 @@
+## [1.4.0](https://github.com/kalle-works/euromail-php/compare/v1.3.0...v1.4.0) (2026-12-07)
+
+### Features
+
+* add idempotency keys to agent mailbox sends ([#12](https://github.com/kalle-works/euromail-php/issues/12)) ([f38b9c5](https://github.com/kalle-works/euromail-php/commit/f38b9c5116249a637dd77d865928e3b6d27fc314))
+
 ## [1.3.0](https://github.com/kalle-works/euromail-php/compare/v1.2.0...v1.3.0) (2026-11-21)
 
 ### Features
