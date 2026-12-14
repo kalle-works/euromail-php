@@ -1,3 +1,9 @@
+## [1.5.0](https://github.com/kalle-works/euromail-php/compare/v1.4.0...v1.5.0) (2026-12-14)
+
+### Features
+
+* support mailbox leases, spam filtering and tracking preferences ([#13](https://github.com/kalle-works/euromail-php/issues/13)) ([667daa1](https://github.com/kalle-works/euromail-php/commit/667daa1b112712e5199bdbe094ec9d1f907568ef))
+
 ## [1.4.0](https://github.com/kalle-works/euromail-php/compare/v1.3.0...v1.4.0) (2026-12-07)
 
 ### Features
