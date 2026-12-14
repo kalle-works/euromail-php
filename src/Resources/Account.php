@@ -4,6 +4,15 @@ namespace EuroMail\Resources;
 
 final class Account extends Resource
 {
+    /** @return array<string, mixed> */
+    public function setTracking(bool $openTracking, bool $clickTracking): array
+    {
+        return $this->unwrap($this->client->request('PUT', '/v1/account/tracking', [
+            'open_tracking' => $openTracking,
+            'click_tracking' => $clickTracking,
+        ]));
+    }
+
     /**
      * The authenticated account: plan, quota and usage.
      *

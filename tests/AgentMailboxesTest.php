@@ -16,6 +16,43 @@ use PHPUnit\Framework\TestCase;
  */
 final class AgentMailboxesTest extends TestCase
 {
+    public function testMailboxSettingsAndTrackingKeepFalse(): void
+    {
+        [$client, $transport] = $this->clientAnswering(new Response(200, [], '{"data":{"skip_spam_webhooks":false}}'));
+        $this->assertFalse($client->agentMailboxes->update('a/b', false)['skip_spam_webhooks']);
+        $request = $transport->getLastRequest();
+        $this->assertNotNull($request);
+        $this->assertSame('PATCH', $request->method);
+        $this->assertStringEndsWith('/agent-mailboxes/a%2Fb', $request->url);
+        $this->assertSame('{"skip_spam_webhooks":false}', $request->body);
+        [$client, $transport] = $this->clientAnswering(new Response(200, [], '{"data":{"open_tracking":false,"click_tracking":true}}'));
+        $this->assertFalse($client->account->setTracking(false, true)['open_tracking']);
+        $request = $transport->getLastRequest();
+        $this->assertNotNull($request);
+        $this->assertSame('{"open_tracking":false,"click_tracking":true}', $request->body);
+    }
+
+    public function testLeaseAndCompletion(): void
+    {
+        [$client] = $this->clientAnswering(new Response(408, [], '{"error":{"code":"NO_MESSAGE"}}'));
+        $this->assertNull($client->agentMailboxes->waitForNextMessage('mb'));
+        [$client] = $this->clientAnswering(new Response(200, [], '{"data":{"id":"m"},"lease_token":"lease"}'));
+        $lease = $client->agentMailboxes->waitForNextMessage('mb');
+        $this->assertSame('lease', $lease['lease_token'] ?? null);
+        foreach (['ack', 'nack'] as $action) {
+            [$client, $transport] = $this->clientAnswering(new Response(204, [], ''));
+            if ($action === 'ack') {
+                $client->agentMailboxes->ackMessage('mb', 'm', 'lease');
+            } else {
+                $client->agentMailboxes->nackMessage('mb', 'm', 'lease');
+            }
+            $request = $transport->getLastRequest();
+            $this->assertNotNull($request);
+            $this->assertStringEndsWith('/mb/messages/m/' . $action, $request->url);
+            $this->assertSame('{"lease_token":"lease"}', $request->body);
+        }
+    }
+
     private const OUTBOUND = [
         'id' => '0b6f1a52-6f0e-4a8e-9a43-1f2d3c4b5a69',
         'status' => 'queued',
