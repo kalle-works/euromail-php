@@ -2,6 +2,7 @@
 
 namespace EuroMail\Resources;
 
+use EuroMail\Exceptions\EuroMailException;
 use EuroMail\Types\OutboundMessage;
 
 /**
@@ -32,6 +33,73 @@ use EuroMail\Types\OutboundMessage;
  */
 final class AgentMailboxes extends Resource
 {
+    /** @return array<string, mixed> */
+    public function get(string $mailboxId): array
+    {
+        return $this->unwrap($this->client->request('GET', '/v1/agent-mailboxes/' . $this->segment($mailboxId)));
+    }
+
+    /** @return array<string, mixed> */
+    public function update(string $mailboxId, bool $skipSpamWebhooks): array
+    {
+        return $this->unwrap($this->client->request('PATCH', '/v1/agent-mailboxes/' . $this->segment($mailboxId), [
+            'skip_spam_webhooks' => $skipSpamWebhooks,
+        ]));
+    }
+
+    /**
+     * @param array<string, mixed> $filters
+     * @return array<string, mixed>
+     */
+    public function messages(string $mailboxId, array $filters = []): array
+    {
+        $path = '/v1/agent-mailboxes/' . $this->segment($mailboxId) . '/messages';
+        return $this->client->request('GET', $this->path($path, $filters));
+    }
+
+    /**
+     * Set the client timeout higher than the long poll. A poll can lease
+     * a message even when the response is lost, so never retry it here.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function waitForNextMessage(string $mailboxId, int $timeout = 10): ?array
+    {
+        if ($timeout < 1 || $timeout > 60) {
+            throw new \InvalidArgumentException('Timeout must be between 1 and 60 seconds.');
+        }
+        $path = '/v1/agent-mailboxes/' . $this->segment($mailboxId) . '/messages/next';
+        try {
+            $result = $this->client->request('GET', $this->path($path, ['timeout' => $timeout]), null, ['retry' => false]);
+        } catch (EuroMailException $e) {
+            if ($e->getStatusCode() === 408 && $e->getErrorCode() === 'NO_MESSAGE') {
+                return null;
+            }
+            throw $e;
+        }
+        $this->unwrap($result);
+        if (!is_string($result['lease_token'] ?? null) || $result['lease_token'] === '') {
+            throw new EuroMailException('Missing lease token.');
+        }
+        return $result;
+    }
+
+    public function ackMessage(string $mailboxId, string $messageId, string $leaseToken): void
+    {
+        $this->finishLease($mailboxId, $messageId, $leaseToken, 'ack');
+    }
+
+    public function nackMessage(string $mailboxId, string $messageId, string $leaseToken): void
+    {
+        $this->finishLease($mailboxId, $messageId, $leaseToken, 'nack');
+    }
+
+    private function finishLease(string $mailboxId, string $messageId, string $leaseToken, string $action): void
+    {
+        $path = '/v1/agent-mailboxes/' . $this->segment($mailboxId) . '/messages/' . $this->segment($messageId);
+        $this->client->request('POST', $path . '/' . $action, ['lease_token' => $leaseToken], ['retry' => false]);
+    }
+
     /**
      * Reply to a message the mailbox received.
      *

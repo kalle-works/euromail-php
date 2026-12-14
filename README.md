@@ -301,3 +301,19 @@ composer check   # php -l, PHPStan level 8, PHPUnit
 ## License
 
 MIT
+
+## Tracking and mailbox settings (unreleased)
+
+Use `$client->account->setTracking(false, true)` to turn off open tracking and keep click tracking enabled. Use `$client->agentMailboxes->update($id, true)` to skip spam webhooks while keeping the messages.
+
+```php
+$boxes = $client->agentMailboxes;
+$lease = $boxes->waitForNextMessage($id, 10);
+if ($lease !== null) {
+    // Process the message durably before acknowledging it.
+    processMessage($lease['data']);
+    $boxes->ackMessage($id, $lease['data']['id'], $lease['lease_token']);
+}
+```
+
+Keep the HTTP timeout longer than the poll. Use `nackMessage` with the same arguments to release work for another attempt. Make the handler idempotent in case a lease expires.
