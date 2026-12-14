@@ -32,14 +32,17 @@ class EmailDetails extends SentEmail
      */
     public static function fromArray(array $data): self
     {
+        // GET returns {email, events}. Older responses put the email fields
+        // beside events. Keep the unmodified envelope available through raw.
+        $email = is_array($data['email'] ?? null) ? $data['email'] : $data;
         return new self(
-            $data['id'] ?? null,
-            $data['message_id'] ?? null,
-            $data['status'] ?? null,
-            self::normalizeTo($data['to'] ?? null),
-            (bool) ($data['sandbox'] ?? false),
-            $data['scheduled_at'] ?? null,
-            $data['created_at'] ?? null,
+            $email['id'] ?? null,
+            $email['message_id'] ?? null,
+            $email['status'] ?? null,
+            self::normalizeTo($email['to_address'] ?? $email['to'] ?? null),
+            (bool) ($email['sandbox'] ?? false),
+            $email['scheduled_at'] ?? null,
+            $email['created_at'] ?? null,
             $data['events'] ?? [],
             $data
         );

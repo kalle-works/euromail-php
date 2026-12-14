@@ -274,6 +274,48 @@ final class EmailsTest extends TestCase
         $this->assertSame([['index' => 1, 'error' => 'Invalid email address']], $result['errors']);
     }
 
+    public function testGetReadsNestedEmailAndPreservesEventsAndRawEnvelope(): void
+    {
+        $transport = new MockTransport();
+        $record = [
+            'email' => [
+                'id' => 'em_1',
+                'message_id' => '<msg@example.org>',
+                'to_address' => 'bounced@sandbox.euromail.dev',
+                'status' => 'bounced',
+                'scheduled_at' => null,
+                'created_at' => '2026-12-14T08:00:00Z',
+                'attempts' => 1,
+            ],
+            'events' => [
+                ['event_type' => 'queued'],
+                ['event_type' => 'bounced', 'raw_payload' => ['simulated' => true]],
+            ],
+        ];
+        $transport->queueResponse(new Response(200, [], (string) json_encode(['data' => $record])));
+        $details = $this->makeClient($transport)->emails->get('em_1');
+
+        $this->assertSame('em_1', $details->id);
+        $this->assertSame('<msg@example.org>', $details->messageId);
+        $this->assertSame('bounced', $details->status);
+        $this->assertSame(['bounced@sandbox.euromail.dev'], $details->to);
+        $this->assertNull($details->scheduledAt);
+        $this->assertSame('2026-12-14T08:00:00Z', $details->createdAt);
+        $this->assertSame($record['events'], $details->events);
+        $this->assertSame($record, $details->raw);
+    }
+
+    public function testNestedEmailWithNoEventsDoesNotInventDelivery(): void
+    {
+        $details = EmailDetails::fromArray([
+            'email' => ['id' => 'em_2', 'status' => 'queued', 'to_address' => 'test@example.org'],
+            'events' => [],
+        ]);
+
+        $this->assertSame('queued', $details->status);
+        $this->assertSame([], $details->events);
+    }
+
     public function testGetUnwrapsIntoEmailDetailsWithEvents(): void
     {
         $transport = new MockTransport();
@@ -298,6 +340,16 @@ final class EmailsTest extends TestCase
         $request = $transport->getLastRequest();
         $this->assertSame('GET', $request->method);
         $this->assertSame('https://api.euromail.dev/v1/emails/em_1', $request->url);
+    }
+
+    public function testListReadsStoredRecipientAddress(): void
+    {
+        $transport = new MockTransport();
+        $transport->queueResponse(new Response(200, [], (string) json_encode([
+            'data' => [['id' => 'em_1', 'to_address' => 'one@example.org']],
+        ])));
+        $page = $this->makeClient($transport)->emails->all();
+        $this->assertSame(['one@example.org'], $page['data'][0]->to);
     }
 
     public function testAllBuildsQueryStringAndReturnsDataWithPagination(): void
