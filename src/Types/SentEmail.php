@@ -48,7 +48,7 @@ class SentEmail
             $data['id'] ?? null,
             $data['message_id'] ?? null,
             $data['status'] ?? null,
-            self::normalizeTo($data['to'] ?? null),
+            self::normalizeTo($data['to'] ?? $data['to_address'] ?? null),
             (bool) ($data['sandbox'] ?? false),
             $data['scheduled_at'] ?? null,
             $data['created_at'] ?? null,
