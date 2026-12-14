@@ -4,5 +4,5 @@ namespace EuroMail;
 
 final class Version
 {
-    const SDK_VERSION = '1.5.0';
+    const SDK_VERSION = '1.5.1';
 }

@@ -1,3 +1,9 @@
+## [1.5.1](https://github.com/kalle-works/euromail-php/compare/v1.5.0...v1.5.1) (2026-12-14)
+
+### Bug Fixes
+
+* read the email record and recipient from API detail responses ([#14](https://github.com/kalle-works/euromail-php/issues/14)) ([b8adc8f](https://github.com/kalle-works/euromail-php/commit/b8adc8fe1765ac4a9e44ca18ee24cb4bba663bb8))
+
 ## [1.5.0](https://github.com/kalle-works/euromail-php/compare/v1.4.0...v1.5.0) (2026-12-14)
 
 ### Features
