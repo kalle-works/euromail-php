@@ -1,6 +1,6 @@
 # euromail-php
 
-Official PHP SDK for the [euromail.dev](https://euromail.dev) transactional email API.
+Official PHP SDK for the [EuroMail.dev](https://euromail.dev/) transactional email API. We run the delivery engine and email databases in Finland.
 
 Requires PHP 7.4 or newer. Zero runtime dependencies beyond `ext-json`.
 Covers emails, templates, domains, webhooks, suppressions, contact lists,
