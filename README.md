@@ -5,10 +5,10 @@ Official PHP SDK for the [EuroMail.dev](https://euromail.dev/) transactional ema
 Requires PHP 7.4 or newer. Zero runtime dependencies beyond `ext-json`.
 Covers emails, templates, domains, webhooks, suppressions, contact lists,
 newsletters, signup forms, inbound mail and routes, sub-accounts, API keys,
-analytics, audit logs, operations, dead letters, the account itself and
-sending from agent mailboxes. Not yet wrapped: reading and managing agent
-mailboxes (list, lease, ack, threads), GDPR export/erase, billing and
-insights.
+analytics, audit logs, operations, dead letters, the account itself, and
+reading and sending mail in agent mailboxes. Not yet wrapped: creating,
+listing and deleting agent mailboxes, their threads, GDPR export/erase,
+billing and insights.
 
 ## Install
 
@@ -127,7 +127,7 @@ URL-encoded for you.
 | `operations` | `all`, `iterate`, `get` |
 | `deadLetters` | `all`, `retry`, `delete` |
 | `account` | `get`, `export`, `delete` |
-| `agentMailboxes` | `replyToMessage`, `replyToThread`, `sendMessage` |
+| `agentMailboxes` | `get`, `update`, `messages`, `waitForNextMessage`, `ackMessage`, `nackMessage`, `replyToMessage`, `replyToThread`, `sendMessage` |
 
 ```php
 $domain = $client->domains->create('yourdomain.com');
@@ -148,7 +148,7 @@ $template = $client->templates->create([
 
 $webhook = $client->webhooks->create([
     'url' => 'https://example.com/hooks/euromail',
-    'events' => ['delivered', 'bounced', 'complained'],
+    'events' => ['sent', 'bounced', 'complained'],
 ]);
 $webhook['secret']; // shown once; store it for signature verification below
 ```
@@ -181,9 +181,9 @@ Analytics methods, `domains->create()`, `domains->setTrackingDomain()`,
 carry fields next to `data` (`period`, `warnings`, `cname_target`,
 `tracking_check`, `stats`, `valid`).
 
-`emails->broadcast()` is never retried automatically: the endpoint has no
-idempotency key, so a retry after a timeout could mail the whole list twice.
-Check the returned `operation_id` with `operations->get()` before resending.
+`emails->broadcast()` is never retried automatically. A second request without an
+idempotency key could mail the whole list twice. Pass your own
+`idempotency_key` in the params to make a retry safe, or check the returned `operation_id` with `operations->get()` before resending.
 
 ## Error handling
 
@@ -302,7 +302,7 @@ composer check   # php -l, PHPStan level 8, PHPUnit
 
 MIT
 
-## Tracking and mailbox settings (unreleased)
+## Tracking and mailbox settings
 
 Use `$client->account->setTracking(false, true)` to turn off open tracking and keep click tracking enabled. Use `$client->agentMailboxes->update($id, true)` to skip spam webhooks while keeping the messages.
 
