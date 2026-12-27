@@ -190,13 +190,13 @@ Check the returned `operation_id` with `operations->get()` before resending.
 Every non-2xx response and every transport failure is raised as an exception
 under `EuroMail\Exceptions`, all extending `EuroMailException`:
 
-- `TransportException` — network/DNS/TLS/timeout failure, no HTTP status
-- `AuthenticationException` — 401 or 403
-- `NotFoundException` — 404
-- `ConflictException` — 409
-- `ValidationException` — 422, or any response with error type `validation_error`
-- `RateLimitException` — 429
-- `ServerException` — 5xx
+- `TransportException`: network/DNS/TLS/timeout failure, no HTTP status
+- `AuthenticationException`: 401 or 403
+- `NotFoundException`: 404
+- `ConflictException`: 409
+- `ValidationException`: 422, or any response with error type `validation_error`
+- `RateLimitException`: 429
+- `ServerException`: 5xx
 
 A 2xx response whose body is not a JSON object (an HTML error page from a
 proxy, a truncated response) is raised as a plain `EuroMailException`
@@ -286,7 +286,7 @@ $event = json_decode($payload, true);
 // handle $event
 ```
 
-`WebhookSignature::verify()` never throws — a malformed header, wrong secret,
+`WebhookSignature::verify()` never throws. A malformed header, wrong secret,
 or timestamp outside the tolerance window (default 300 seconds) simply
 returns `false`. During secret rotation the signature header may carry
 multiple `v1=` entries; verification succeeds if any of them match.
